@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --c-base:    #161616;
+  --c-e01:     #262626;
+  --c-e02:     #393939;
+  --c-e03:     #525252;
+  --c-e04:     #6f6f6f;
+  --c-text:    #f4f4f4;
+  --c-sub:     #a8a8a8;
+  --c-green:   #42be65;
+  --c-teal:    #08bdba;
+  --c-cyan:    #3ddbd9;
+  --c-blue:    #78a9ff;
+  --c-purple:  #be95ff;
+  --c-pink:    #ff7eb6;
+  --c-magenta: #ee5396;
+  --c-red:     #fa4d56;
+  --c-yellow:  #f1c21b;
+}
+
+html, body { height: 100%; background: var(--c-base); color: var(--c-text); }
+body { font-family: 'IBM Plex Mono', monospace; font-size: 13px; line-height: 1.5; }
+
+button { font-family: inherit; }
+input, select, textarea { font-family: 'IBM Plex Mono', monospace; }
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--c-base); }
+::-webkit-scrollbar-thumb { background: var(--c-e02); }
+
+::selection { background: var(--c-blue); color: var(--c-base); }
