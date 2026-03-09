@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Coffee, Flame, ClipboardList, Package, Trash2, LayoutDashboard, Sparkles, Loader2, BrainCircuit, ShoppingBag, History, ChevronRight } from 'lucide-react';
+import { Plus, Coffee, Flame, ClipboardList, Package, Trash2, LayoutDashboard, Sparkles, Loader2, BrainCircuit, ShoppingBag, History, ChevronRight, Settings } from 'lucide-react';
 import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, getDoc, setDoc, increment } from 'firebase/firestore';
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, getDoc, setDoc, increment, getDocs } from 'firebase/firestore';
 import { app } from './firebase';
 import { callGemini } from './gemini';
 import type { GreenBean, RoastedBean, RoastSession, RoastProfile, TabType, ModalType } from './types';
@@ -159,6 +159,7 @@ export default function App() {
   const [selectedBeanForAi, setSelectedBeanForAi] = useState('');
   const [formData, setFormData] = useState<any>({});
   const [sessionBatches, setSessionBatches] = useState(1);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
     return onAuthStateChanged(auth, async u => {
@@ -266,12 +267,37 @@ export default function App() {
     finally { setAiLoading(false); }
   };
 
+  // ── Clear all data ────────────────────────────────────────────
+  const clearAllData = async (which: 'all' | 'green' | 'roasted' | 'sessions' | 'profiles') => {
+    const labels: Record<string, string> = {
+      all: 'ALL data (green inventory, roasted stock, sessions, profiles)',
+      green: 'all green inventory',
+      roasted: 'all roasted stock',
+      sessions: 'all roast sessions',
+      profiles: 'all profiles',
+    };
+    if (!window.confirm(`Delete ${labels[which]}? This cannot be undone.`)) return;
+    setClearing(true);
+    const cols = which === 'all'
+      ? ['green_inventory','roasted_inventory','roast_sessions','profiles']
+      : which === 'sessions' ? ['roast_sessions'] : [which === 'green' ? 'green_inventory' : which === 'roasted' ? 'roasted_inventory' : which];
+    try {
+      for (const col of cols) {
+        const snap = await getDocs(collection(db, base, col));
+        await Promise.all(snap.docs.map(d => deleteDoc(doc(db, base, col, d.id))));
+      }
+      notify(`cleared ${labels[which]}`, true);
+    } catch { notify('clear failed', false); }
+    finally { setClearing(false); }
+  };
+
   const navItems: { tab: TabType; label: string; icon: React.ReactNode; color: string }[] = [
     { tab: 'dashboard',          label: 'dashboard',     icon: <LayoutDashboard size={13} />, color: C.blue   },
     { tab: 'green_inventory',    label: 'green stock',   icon: <Package size={13} />,         color: C.green  },
     { tab: 'roasted_inventory',  label: 'roasted',       icon: <ShoppingBag size={13} />,     color: C.teal   },
     { tab: 'sessions',           label: 'sessions',      icon: <History size={13} />,         color: C.pink   },
     { tab: 'profiles',           label: 'profiles',      icon: <ClipboardList size={13} />,   color: C.purple },
+    { tab: 'settings',           label: 'settings',      icon: <Settings size={13} />,        color: C.e04    },
   ];
 
   if (authLoading) return (
@@ -340,15 +366,17 @@ export default function App() {
               <span style={{ color: activeNav.color, display: 'flex' }}>{activeNav.icon}</span>
               <span style={{ color: C.text, fontSize: 13, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{activeNav.label}</span>
             </div>
-            {activeTab === 'green_inventory' && (
-              <Btn color={C.green} onClick={() => openModal('addBean')}><Plus size={11} /> add lot</Btn>
-            )}
-            {activeTab === 'sessions' && (
-              <Btn color={C.pink} onClick={() => openModal('logSession')}><Flame size={11} /> log session</Btn>
-            )}
-            {activeTab === 'profiles' && (
-              <Btn color={C.purple} onClick={() => openModal('addProfile')}><Plus size={11} /> new profile</Btn>
-            )}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              {activeTab === 'green_inventory' && (
+                <Btn color={C.green} onClick={() => openModal('addBean')}><Plus size={11} /> add lot</Btn>
+              )}
+              {activeTab === 'sessions' && (
+                <Btn color={C.pink} onClick={() => openModal('logSession')}><Flame size={11} /> log session</Btn>
+              )}
+              {activeTab === 'profiles' && (
+                <Btn color={C.purple} onClick={() => openModal('addProfile')}><Plus size={11} /> new profile</Btn>
+              )}
+            </div>
           </div>
 
           {/* ── Dashboard ── */}
@@ -483,6 +511,71 @@ export default function App() {
                   <div style={{ color: C.e04, fontSize: 11 }}>{p.description}</div>
                 </Panel>
               ))}
+            </div>
+          )}
+
+          {/* ── Settings ── */}
+          {activeTab === 'settings' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 480 }}>
+
+              <Panel style={{ padding: '14px 16px', borderLeft: `3px solid ${C.blue}` }}>
+                <div style={{ color: C.e04, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>app info</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>version</span><span style={{ color: C.sub }}>2.0</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>user id</span><span style={{ color: C.sub, fontFamily: '"IBM Plex Mono", monospace' }}>{user?.uid?.slice(0, 16)}...</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>green lots</span><span style={{ color: C.green }}>{greenBeans.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>roasted items</span><span style={{ color: C.teal }}>{roastedBeans.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>sessions</span><span style={{ color: C.pink }}>{roastSessions.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: C.e04 }}>profiles</span><span style={{ color: C.purple }}>{profiles.length}</span>
+                  </div>
+                </div>
+              </Panel>
+
+              <Panel style={{ padding: '14px 16px', borderLeft: `3px solid ${C.red}` }}>
+                <div style={{ color: C.red, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>danger zone</div>
+                <div style={{ color: C.e04, fontSize: 10, marginBottom: 12 }}>These actions are permanent and cannot be undone.</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {[
+                    { label: 'clear green inventory',   action: () => clearAllData('green'),    color: C.red  },
+                    { label: 'clear roasted stock',     action: () => clearAllData('roasted'),  color: C.red  },
+                    { label: 'clear all sessions',      action: () => clearAllData('sessions'), color: C.red  },
+                    { label: 'clear all profiles',      action: () => clearAllData('profiles'), color: C.red  },
+                  ].map(({ label, action, color }) => (
+                    <button key={label} onClick={action} disabled={clearing} style={{
+                      ...btnBase, padding: '7px 12px', textAlign: 'left',
+                      background: `${color}11`, color: clearing ? C.e03 : color,
+                      border: `1px solid ${color}33`, fontSize: 11,
+                      letterSpacing: '0.04em', textTransform: 'uppercase',
+                      display: 'flex', alignItems: 'center', gap: 8,
+                    }}>
+                      <Trash2 size={11} /> {label}
+                    </button>
+                  ))}
+                  <div style={{ borderTop: `1px solid ${C.e02}`, paddingTop: 8 }}>
+                    <button onClick={() => clearAllData('all')} disabled={clearing} style={{
+                      ...btnBase, padding: '8px 12px', width: '100%', textAlign: 'left',
+                      background: `${C.red}22`, color: clearing ? C.e03 : C.red,
+                      border: `1px solid ${C.red}66`, fontSize: 11,
+                      letterSpacing: '0.04em', textTransform: 'uppercase',
+                      display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600,
+                    }}>
+                      <Trash2 size={11} /> {clearing ? 'clearing...' : 'clear ALL data'}
+                    </button>
+                  </div>
+                </div>
+              </Panel>
+
             </div>
           )}
         </div>
